@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090e1b">
+  <meta name="description" content="A serverless task API demo built around AWS Lambda, API Gateway, and DynamoDB.">
+  <title>Function Flow — Serverless Task API</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090e1b;
+      --panel: #111a2b;
+      --panel-light: #172338;
+      --text: #f3f6fb;
+      --muted: #9aa8bd;
+      --line: rgb(180 199 227 / 14%);
+      --cyan: #66d9e8;
+      --orange: #ffad42;
+      --green: #6fe0af;
+      --red: #ff8291;
+      --content: 1120px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 82% 4%, rgb(33 94 134 / 20%), transparent 34rem),
+        radial-gradient(ellipse at 8% 29%, rgb(57 66 124 / 14%), transparent 34rem),
+        var(--bg);
+      font: 16px/1.6 "Segoe UI", Arial, sans-serif;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 3px solid var(--cyan);
+      outline-offset: 3px;
+    }
+
+    button, input {
+      font: inherit;
+    }
+
+    .container {
+      width: min(var(--content), calc(100% - 44px));
+      margin-inline: auto;
+    }
+
+    .topbar {
+      border-bottom: 1px solid var(--line);
+      background: rgb(9 14 27 / 76%);
+    }
+
+    .nav {
+      display: flex;
+      min-height: 74px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 0.9rem;
+      font-weight: 850;
+      letter-spacing: 0.1em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border: 1px solid rgb(102 217 232 / 30%);
+      border-radius: 11px;
+      color: var(--cyan);
+      background: rgb(102 217 232 / 9%);
+      font-size: 0.75rem;
+      letter-spacing: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 25px;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-decoration: none;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    .nav-badge, .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--cyan);
+      font-size: 0.7rem;
+      font-weight: 850;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .nav-badge {
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #b7c2d3;
+      letter-spacing: 0.06em;
+    }
+
+    .hero {
+      display: grid;
+      min-height: 555px;
+      grid-template-columns: 1.05fr 0.95fr;
+      align-items: center;
+      gap: 55px;
+      padding-block: 70px 82px;
+    }
+
+    .eyebrow {
+      margin: 0 0 20px;
+    }
+
+    .eyebrow::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--orange);
+      box-shadow: 0 0 12px rgb(255 173 66 / 70%);
+      content: "";
+    }
+
+    h1, h2, h3, p {
+      margin-top: 0;
+    }
+
+    h1 {
+      max-width: 650px;
+      margin-bottom: 20px;
+      font-size: clamp(3rem, 6vw, 5rem);
+      letter-spacing: -0.07em;
+      line-height: 1;
+    }
+
+    .accent {
+      color: var(--cyan);
+    }
+
+    .hero-copy {
+      max-width: 590px;
+      margin-bottom: 25px;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 11px;
+    }
+
+    .button {
+      display: inline-flex;
+      min-height: 45px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 16px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      font-size: 0.84rem;
+      font-weight: 750;
+      text-decoration: none;
+      transition: transform 160ms ease, background 160ms ease;
+    }
+
+    .button:hover {
+      transform: translateY(-2px);
+    }
+
+    .button-primary {
+      color: #0a161c;
+      background: var(--cyan);
+      box-shadow: 0 8px 23px rgb(102 217 232 / 15%);
+    }
+
+    .button-primary:hover {
+      background: #91e8f0;
+    }
+
+    .button-secondary {
+      border-color: var(--line);
+      color: var(--text);
+      background: rgb(255 255 255 / 3%);
+    }
+
+    .button-secondary:hover {
+      background: rgb(255 255 255 / 7%);
+    }
+
+    .preview-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      max-width: 570px;
+      margin-top: 22px;
+      color: #a7b3c5;
+      font-size: 0.78rem;
+    }
+
+    .preview-dot {
+      flex: 0 0 auto;
+      margin-top: 7px;
+      color: var(--orange);
+      font-size: 0.65rem;
+    }
+
+    .architecture {
+      padding: 23px;
+      border: 1px solid rgb(147 177 218 / 19%);
+      border-radius: 19px;
+      background: linear-gradient(145deg, rgb(29 44 68 / 94%), rgb(14 22 37 / 98%));
+      box-shadow: 0 28px 75px rgb(0 0 0 / 24%), inset 0 1px rgb(255 255 255 / 5%);
+    }
+
+    .architecture-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 17px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .architecture-head strong {
+      font-size: 0.86rem;
+    }
+
+    .architecture-head span {
+      color: var(--green);
+      font-size: 0.66rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      align-items: stretch;
+      gap: 8px;
+      padding-block: 22px;
+    }
+
+    .flow-node {
+      display: flex;
+      min-height: 120px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 6px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: rgb(255 255 255 / 3%);
+      text-align: center;
+    }
+
+    .flow-icon {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 10px;
+      color: var(--cyan);
+      background: rgb(102 217 232 / 10%);
+      font-size: 0.68rem;
+      font-weight: 850;
+    }
+
+    .flow-node:nth-child(3) .flow-icon {
+      color: var(--orange);
+      background: rgb(255 173 66 / 11%);
+    }
+
+    .flow-node:nth-child(4) .flow-icon {
+      color: var(--green);
+      background: rgb(111 224 175 / 10%);
+    }
+
+    .flow-node strong {
+      font-size: 0.72rem;
+    }
+
+    .flow-node small {
+      color: #92a1b7;
+      font-size: 0.61rem;
+    }
+
+    .architecture-foot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid rgb(102 217 232 / 15%);
+      border-radius: 10px;
+      color: #b4c3d2;
+      background: rgb(102 217 232 / 5%);
+      font-size: 0.73rem;
+    }
+
+    .api-section {
+      padding-block: 65px;
+      border-top: 1px solid var(--line);
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 25px;
+      margin-bottom: 24px;
+    }
+
+    .section-kicker {
+      margin-bottom: 7px;
+      color: var(--cyan);
+      font-size: 0.69rem;
+      font-weight: 850;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      margin-bottom: 0;
+      font-size: clamp(1.75rem, 3.5vw, 2.55rem);
+      letter-spacing: -0.055em;
+      line-height: 1.1;
+    }
+
+    .section-intro {
+      max-width: 420px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.87rem;
+    }
+
+    .routes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 11px;
+    }
+
+    .route-card {
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgb(22 34 54 / 92%), rgb(15 23 38 / 92%));
+    }
+
+    .route-top {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 9px;
+    }
+
+    .method {
+      min-width: 54px;
+      padding: 3px 6px;
+      border-radius: 5px;
+      color: var(--cyan);
+      background: rgb(102 217 232 / 9%);
+      font: 800 0.64rem/1.6 Consolas, monospace;
+      text-align: center;
+    }
+
+    .method.post {
+      color: var(--green);
+      background: rgb(111 224 175 / 9%);
+    }
+
+    .method.put {
+      color: var(--orange);
+      background: rgb(255 173 66 / 9%);
+    }
+
+    .method.delete {
+      color: var(--red);
+      background: rgb(255 130 145 / 9%);
+    }
+
+    .route-path {
+      overflow-wrap: anywhere;
+      color: #e3eaf5;
+      font: 0.76rem Consolas, "Courier New", monospace;
+    }
+
+    .route-card p {
+      margin-bottom: 0;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .playground {
+      display: grid;
+      grid-template-columns: 1fr 0.9fr;
+      gap: 15px;
+    }
+
+    .demo-panel {
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgb(17 26 43 / 84%);
+    }
+
+    .demo-panel h3 {
+      margin-bottom: 5px;
+      font-size: 1rem;
+    }
+
+    .demo-subtitle {
+      margin-bottom: 17px;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .task-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 15px;
+    }
+
+    .task-form input {
+      min-width: 0;
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--text);
+      background: #0c1422;
+      font-size: 0.8rem;
+    }
+
+    .task-form input::placeholder {
+      color: #8290a4;
+    }
+
+    .task-form button {
+      padding: 0 13px;
+      border: 0;
+      border-radius: 8px;
+      color: #0a161c;
+      background: var(--cyan);
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .task-list {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: rgb(255 255 255 / 2%);
+    }
+
+    .task-info {
+      min-width: 0;
+    }
+
+    .task-info strong {
+      display: block;
+      overflow: hidden;
+      color: #e7edf7;
+      font-size: 0.78rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .task-info small {
+      color: #9aa8bd;
+      font-size: 0.64rem;
+    }
+
+    .task-actions {
+      display: flex;
+      flex: 0 0 auto;
+      gap: 5px;
+    }
+
+    .task-actions button {
+      padding: 5px 7px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: #c5d0df;
+      background: #172338;
+      cursor: pointer;
+      font-size: 0.64rem;
+    }
+
+    .task-actions button:hover {
+      border-color: rgb(102 217 232 / 35%);
+      color: var(--cyan);
+    }
+
+    .response-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 13px;
+    }
+
+    .response-code {
+      padding: 4px 7px;
+      border-radius: 6px;
+      color: var(--green);
+      background: rgb(111 224 175 / 9%);
+      font: 800 0.67rem Consolas, monospace;
+    }
+
+    .response-box {
+      min-height: 200px;
+      margin: 0;
+      padding: 15px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: #b8d3c7;
+      background: #080e18;
+      font: 0.72rem/1.65 Consolas, "Courier New", monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .demo-warning {
+      margin: 13px 0 0;
+      color: #9aa8bd;
+      font-size: 0.7rem;
+    }
+
+    .footer {
+      display: flex;
+      min-height: 68px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      border-top: 1px solid var(--line);
+      color: #8491a6;
+      font-size: 0.73rem;
+    }
+
+    .footer p {
+      margin: 0;
+    }
+
+    .footer a {
+      color: #c7d2e0;
+      text-decoration: none;
+    }
+
+    .footer a:hover {
+      color: var(--cyan);
+    }
+
+    @media (max-width: 900px) {
+      .hero {
+        min-height: 0;
+        grid-template-columns: 1fr;
+        gap: 38px;
+      }
+
+      .architecture {
+        width: min(100%, 620px);
+      }
+
+      .routes {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        width: min(var(--content), calc(100% - 32px));
+      }
+
+      .nav {
+        min-height: 66px;
+      }
+
+      .nav-links {
+        gap: 12px;
+      }
+
+      .nav-links a {
+        font-size: 0.73rem;
+      }
+
+      .nav-links a:first-child {
+        display: none;
+      }
+
+      .nav-badge {
+        display: none;
+      }
+
+      .hero {
+        padding-block: 58px;
+      }
+
+      h1 {
+        font-size: clamp(2.8rem, 12vw, 4.1rem);
+      }
+
+      .flow {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .flow-node {
+        min-height: 95px;
+      }
+
+      .section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .routes, .playground {
+        grid-template-columns: 1fr;
+      }
+
+      .api-section {
+        padding-block: 54px;
+      }
+
+      .demo-panel {
+        padding: 17px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .container {
+        width: calc(100% - 26px);
+      }
+
+      .brand {
+        gap: 7px;
+        font-size: 0.75rem;
+      }
+
+      .task-form {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .task-form button {
+        min-height: 39px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="nav container" aria-label="Main navigation">
+      <a class="brand" href="#" aria-label="Function Flow home">
+        <span class="brand-mark" aria-hidden="true">FF</span>
+        <span>Function Flow</span>
+      </a>
+      <div class="nav-links">
+        <a href="#routes">API routes</a>
+        <a href="#playground">Playground</a>
+        <span class="nav-badge">AWS Lambda · Module 05</span>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero container" aria-labelledby="hero-title">
+      <div>
+        <p class="eyebrow">Serverless task API · Module 05</p>
+        <h1 id="hero-title">Build an API.<br>Skip the <span class="accent">servers.</span></h1>
+        <p class="hero-copy">
+          A practical serverless starter using API Gateway, AWS Lambda, and
+          DynamoDB — with validated CRUD routes and a small interactive preview.
+        </p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#playground">Try the demo <span aria-hidden="true">↓</span></a>
+          <a class="button button-secondary" href="https://github.com/Jothiharshan/aws-serverless-task-api" target="_blank" rel="noopener noreferrer">View GitHub repo ↗</a>
+        </div>
+        <p class="preview-note">
+          <span class="preview-dot" aria-hidden="true">●</span>
+          <span>This page is a browser-only demo. The AWS backend source is ready, but the live API is not deployed because an AWS account is not configured.</span>
+        </p>
+      </div>
+
+      <aside class="architecture" aria-label="Serverless architecture diagram">
+        <div class="architecture-head">
+          <strong>Request architecture</strong>
+          <span>Event-driven</span>
+        </div>
+        <div class="flow">
+          <div class="flow-node">
+            <span class="flow-icon" aria-hidden="true">01</span>
+            <strong>Client</strong>
+            <small>HTTPS request</small>
+          </div>
+          <div class="flow-node">
+            <span class="flow-icon" aria-hidden="true">02</span>
+            <strong>API Gateway</strong>
+            <small>Routes &amp; limits</small>
+          </div>
+          <div class="flow-node">
+            <span class="flow-icon" aria-hidden="true">03</span>
+            <strong>Lambda</strong>
+            <small>Node.js handler</small>
+          </div>
+          <div class="flow-node">
+            <span class="flow-icon" aria-hidden="true">04</span>
+            <strong>DynamoDB</strong>
+            <small>Task records</small>
+          </div>
+        </div>
+        <div class="architecture-foot">
+          <span aria-hidden="true">✓</span>
+          <span>Scoped DynamoDB access · request validation · usage-plan throttling</span>
+        </div>
+      </aside>
+    </section>
+
+    <section class="api-section" id="routes" aria-labelledby="routes-title">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">REST API surface</p>
+            <h2 id="routes-title">Six routes. One focused service.</h2>
+          </div>
+          <p class="section-intro">Task CRUD, health checks, pagination, clear validation, and DynamoDB persistence.</p>
+        </div>
+        <div class="routes">
+          <article class="route-card">
+            <div class="route-top"><span class="method">GET</span><code class="route-path">/health</code></div>
+            <p>Check whether the API handler is responding.</p>
+          </article>
+          <article class="route-card">
+            <div class="route-top"><span class="method">GET</span><code class="route-path">/tasks</code></div>
+            <p>List tasks with optional limit and cursor pagination.</p>
+          </article>
+          <article class="route-card">
+            <div class="route-top"><span class="method post">POST</span><code class="route-path">/tasks</code></div>
+            <p>Create a task after validating its title and description.</p>
+          </article>
+          <article class="route-card">
+            <div class="route-top"><span class="method">GET</span><code class="route-path">/tasks/{taskId}</code></div>
+            <p>Fetch one task or return a clear not-found response.</p>
+          </article>
+          <article class="route-card">
+            <div class="route-top"><span class="method put">PUT</span><code class="route-path">/tasks/{taskId}</code></div>
+            <p>Update permitted fields and task status.</p>
+          </article>
+          <article class="route-card">
+            <div class="route-top"><span class="method delete">DELETE</span><code class="route-path">/tasks/{taskId}</code></div>
+            <p>Delete a task and return a no-content response.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="api-section" id="playground" aria-labelledby="playground-title">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">Interactive preview</p>
+            <h2 id="playground-title">Explore the task flow.</h2>
+          </div>
+          <p class="section-intro">Try creating, completing, and removing tasks. Preview data lives only in this browser session.</p>
+        </div>
+
+        <div class="playground">
+          <section class="demo-panel" aria-labelledby="tasks-title">
+            <h3 id="tasks-title">Task collection</h3>
+            <p class="demo-subtitle">Demo mode · changes reset when you refresh</p>
+            <form class="task-form" id="task-form">
+              <label class="sr-only" for="task-title">New task title</label>
+              <input id="task-title" name="title" maxlength="120" placeholder="Add a task to the demo..." required>
+              <button type="submit">Create task</button>
+            </form>
+            <ul class="task-list" id="task-list" aria-live="polite"></ul>
+          </section>
+
+          <section class="demo-panel" aria-labelledby="response-title">
+            <div class="response-head">
+              <h3 id="response-title">Sample API response</h3>
+              <span class="response-code" id="response-code">200 DEMO</span>
+            </div>
+            <pre class="response-box" id="response-body" aria-live="polite"></pre>
+            <p class="demo-warning">This preview simulates API responses in the browser; it does not call AWS Lambda.</p>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <p>Function Flow <span aria-hidden="true">·</span> AWS Lambda &amp; API Gateway learning project</p>
+    <a href="https://github.com/Jothiharshan/aws-serverless-task-api" target="_blank" rel="noopener noreferrer">Source and deployment guide ↗</a>
+  </footer>
+
+  <script>
+    const tasks = [
+      { id: "task-001", title: "Validate incoming requests", status: "DONE" },
+      { id: "task-002", title: "Connect API Gateway to Lambda", status: "IN_PROGRESS" },
+      { id: "task-003", title: "Store records in DynamoDB", status: "OPEN" },
+    ];
+
+    const list = document.querySelector("#task-list");
+    const responseBody = document.querySelector("#response-body");
+    const responseCode = document.querySelector("#response-code");
+
+    function showResponse(statusCode, payload) {
+      responseCode.textContent = `${statusCode} DEMO`;
+      responseBody.textContent = JSON.stringify(
+        { demo: true, statusCode, ...payload },
+        null,
+        2,
+      );
+    }
+
+    function renderTasks() {
+      list.replaceChildren();
+      for (const task of tasks) {
+        const item = document.createElement("li");
+        item.className = "task-item";
+
+        const info = document.createElement("span");
+        info.className = "task-info";
+        const title = document.createElement("strong");
+        title.textContent = task.title;
+        const status = document.createElement("small");
+        status.textContent = `${task.id} · ${task.status}`;
+        info.append(title, status);
+
+        const actions = document.createElement("span");
+        actions.className = "task-actions";
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.dataset.action = "toggle";
+        toggle.dataset.id = task.id;
+        toggle.textContent = task.status === "DONE" ? "Reopen" : "Complete";
+        toggle.setAttribute("aria-label", `${toggle.textContent} ${task.title}`);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.dataset.action = "delete";
+        remove.dataset.id = task.id;
+        remove.textContent = "Delete";
+        remove.setAttribute("aria-label", `Delete ${task.title}`);
+        actions.append(toggle, remove);
+
+        item.append(info, actions);
+        list.append(item);
+      }
+    }
+
+    document.querySelector("#task-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const title = new FormData(form).get("title").trim();
+      if (!title) {
+        return;
+      }
+
+      const task = {
+        id: `demo-${Date.now()}`,
+        title,
+        status: "OPEN",
+      };
+      tasks.unshift(task);
+      renderTasks();
+      showResponse(201, { message: "Task created in browser demo.", task });
+      form.reset();
+    });
+
+    list.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-action]");
+      if (!button) {
+        return;
+      }
+
+      const index = tasks.findIndex((task) => task.id === button.dataset.id);
+      if (index < 0) {
+        return;
+      }
+
+      if (button.dataset.action === "delete") {
+        const [deleted] = tasks.splice(index, 1);
+        renderTasks();
+        showResponse(204, { message: "Task removed from browser demo.", task: deleted });
+        return;
+      }
+
+      tasks[index].status = tasks[index].status === "DONE" ? "OPEN" : "DONE";
+      renderTasks();
+      showResponse(200, { message: "Task updated in browser demo.", task: tasks[index] });
+    });
+
+    renderTasks();
+    showResponse(200, { message: "Demo task collection loaded.", items: tasks });
+  </script>
+</body>
+</html>
