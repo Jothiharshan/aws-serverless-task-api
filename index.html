@@ -426,11 +426,12 @@
 
     .playground {
       display: grid;
-      grid-template-columns: 1fr 0.9fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
       gap: 15px;
     }
 
     .demo-panel {
+      min-width: 0;
       padding: 22px;
       border: 1px solid var(--line);
       border-radius: 14px;
@@ -490,6 +491,7 @@
 
     .task-item {
       display: flex;
+      min-width: 0;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
@@ -501,6 +503,7 @@
 
     .task-info {
       min-width: 0;
+      flex: 1;
     }
 
     .task-info strong {
@@ -662,7 +665,7 @@
       }
 
       .routes, .playground {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
 
       .api-section {
